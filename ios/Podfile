@@ -30,5 +30,31 @@ target 'sakha' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+    # Fix: Xcode 16 + RN 0.84 treats non-modular includes as errors in pod targets
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+      end
+    end
+    # Fix: hermes/inspector/RuntimeAdapter.h was removed in Hermes for RN 0.84
+    # but react-native-reanimated@3 still references it when HERMES_ENABLE_DEBUGGER=1
+    hermes_stub_dir = "#{installer.sandbox.root}/Headers/Public/hermes-engine/hermes/inspector"
+    require 'fileutils'
+    FileUtils.mkdir_p(hermes_stub_dir)
+    File.write("#{hermes_stub_dir}/RuntimeAdapter.h", <<~STUB)
+      // Stub header: hermes/inspector/RuntimeAdapter.h was removed in Hermes
+      // shipped with React Native 0.84+. react-native-reanimated@3 references
+      // it via HERMES_ENABLE_DEBUGGER builds. Providing minimal declaration.
+      #pragma once
+      #include <hermes/hermes.h>
+      namespace facebook::hermes::inspector_modern {
+      class RuntimeAdapter {
+       public:
+        virtual ~RuntimeAdapter() = default;
+        virtual facebook::hermes::HermesRuntime& getRuntime() = 0;
+        virtual void tickleJs() {}
+      };
+      } // namespace facebook::hermes::inspector_modern
+    STUB
   end
 end

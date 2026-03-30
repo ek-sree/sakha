@@ -1,0 +1,35 @@
+diff --git a/node_modules/react-native-reanimated/apple/reanimated/apple/LayoutReanimation/REASwizzledUIManager.mm b/node_modules/react-native-reanimated/apple/reanimated/apple/LayoutReanimation/REASwizzledUIManager.mm
+index 96ebbcd..0a35dd9 100644
+--- a/node_modules/react-native-reanimated/apple/reanimated/apple/LayoutReanimation/REASwizzledUIManager.mm
++++ b/node_modules/react-native-reanimated/apple/reanimated/apple/LayoutReanimation/REASwizzledUIManager.mm
+@@ -222,7 +222,9 @@ - (RCTViewManagerUIBlock)reanimated_uiBlockWithLayoutUpdateForRootView:(RCTRootS
+ 
+         RCTRootView *rootView = (RCTRootView *)[view superview];
+         if ([rootView isKindOfClass:[RCTRootView class]]) {
+-          rootView.intrinsicContentSize = contentSize;
++          // RN 0.84+: intrinsicContentSize is read-only on RCTRootView.
++          // Layout size sync is handled by the new architecture directly.
++          (void)contentSize;
+         }
+       });
+     }
+diff --git a/node_modules/react-native-reanimated/apple/reanimated/apple/native/NativeMethods.mm b/node_modules/react-native-reanimated/apple/reanimated/apple/native/NativeMethods.mm
+index 6c9523b..d4752f3 100644
+--- a/node_modules/react-native-reanimated/apple/reanimated/apple/native/NativeMethods.mm
++++ b/node_modules/react-native-reanimated/apple/reanimated/apple/native/NativeMethods.mm
+@@ -39,8 +39,15 @@
+ void scrollTo(int scrollViewTag, RCTUIManager *uiManager, double x, double y, bool animated)
+ {
+   REAUIView *view = [uiManager viewForReactTag:@(scrollViewTag)];
++#ifndef RCT_REMOVE_LEGACY_ARCH
+   RCTScrollView *scrollView = (RCTScrollView *)view;
+   [scrollView scrollToOffset:(CGPoint){(CGFloat)x, (CGFloat)y} animated:animated];
++#else
++  // RN 0.84+ (New Architecture): RCTScrollView is removed; use UIScrollView directly.
++  if ([view isKindOfClass:[UIScrollView class]]) {
++    [(UIScrollView *)view setContentOffset:(CGPoint){(CGFloat)x, (CGFloat)y} animated:animated];
++  }
++#endif
+ }
+ 
+ void setGestureState(id<RNGestureHandlerStateManager> gestureHandlerStateManager, int handlerTag, int newState)
